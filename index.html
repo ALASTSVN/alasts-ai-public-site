@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ALASTS — AI Infrastructure for Human Work</title>
+  <meta name="description" content="DIformers, Chuyen, and Rai — open source AI workflow infrastructure built on a governed engine. For teams and individuals who need automation they can be accountable for.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,500;0,600;1,300&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --ink:       #0f0f10;
+      --ink-2:     #1c1c1f;
+      --ink-3:     #2a2a2f;
+      --mist:      #6b6b78;
+      --fog:       #9898a6;
+      --paper:     #f2f0eb;
+      --paper-2:   #e8e5de;
+      --amber:     #c47a1e;
+      --amber-dim: #8f5712;
+      --green:     #2e7d52;
+      --green-dim: #1e5236;
+      --violet:    #4a3f8a;
+      --violet-dim:#322b62;
+      --rule:      rgba(255,255,255,0.07);
+      --rule-light: rgba(0,0,0,0.08);
+
+      --mono: 'IBM Plex Mono', monospace;
+      --sans: 'IBM Plex Sans', sans-serif;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: var(--sans);
+      background: var(--ink);
+      color: var(--paper);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── GRID SIGNATURE ─────────────────────────────────────────────
+       The page is structured as a workflow board — vertical lanes
+       separated by explicit rules, mirroring the product's own
+       live board metaphor. Columns are lanes. Rules are stage gates.
+    ──────────────────────────────────────────────────────────────── */
+
+    .lane-rule {
+      width: 1px;
+      background: var(--rule);
+      position: absolute;
+      top: 0; bottom: 0;
+    }
+
+    /* ── NAV ─────────────────────────────────────────────────────── */
+
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      background: rgba(15,15,16,0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--rule);
+      padding: 0 clamp(1.5rem, 5vw, 4rem);
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .nav-logo {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--paper);
+      text-decoration: none;
+    }
+
+    .nav-logo span {
+      color: var(--amber);
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 2rem;
+      list-style: none;
+    }
+
+    .nav-links a {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      color: var(--fog);
+      text-decoration: none;
+      transition: color 0.15s;
+    }
+
+    .nav-links a:hover { color: var(--paper); }
+
+    /* ── HERO ─────────────────────────────────────────────────────── */
+
+    .hero {
+      position: relative;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 8rem clamp(1.5rem, 5vw, 4rem) 6rem;
+      overflow: hidden;
+    }
+
+    /* Board lane lines — the signature element */
+    .hero::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image:
+        repeating-linear-gradient(
+          90deg,
+          transparent,
+          transparent calc(25% - 0.5px),
+          rgba(255,255,255,0.04) calc(25% - 0.5px),
+          rgba(255,255,255,0.04) 25%
+        );
+      pointer-events: none;
+    }
+
+    .hero-eyebrow {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--amber);
+      margin-bottom: 1.5rem;
+    }
+
+    .hero-eyebrow::before {
+      content: '— ';
+    }
+
+    .hero-headline {
+      font-size: clamp(2.4rem, 6vw, 5rem);
+      font-weight: 300;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      max-width: 14ch;
+      margin-bottom: 1.5rem;
+    }
+
+    .hero-headline em {
+      font-style: italic;
+      color: var(--fog);
+    }
+
+    .hero-sub {
+      font-size: clamp(1rem, 1.8vw, 1.2rem);
+      font-weight: 300;
+      color: var(--fog);
+      max-width: 52ch;
+      line-height: 1.7;
+      margin-bottom: 3rem;
+    }
+
+    .hero-gate {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.1em;
+      color: var(--amber);
+      border: 1px solid var(--amber-dim);
+      padding: 0.5rem 1rem;
+      border-radius: 2px;
+      margin-bottom: 4rem;
+    }
+
+    .gate-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--amber);
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    /* ── SECTION SCAFFOLDING ──────────────────────────────────────── */
+
+    section {
+      padding: 6rem clamp(1.5rem, 5vw, 4rem);
+      border-top: 1px solid var(--rule);
+    }
+
+    .section-label {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--mist);
+      margin-bottom: 3rem;
+    }
+
+    /* ── ENGINE SECTION ──────────────────────────────────────────── */
+
+    .engine-section {
+      background: var(--ink-2);
+    }
+
+    .engine-layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4rem;
+      align-items: start;
+    }
+
+    .engine-header h2 {
+      font-size: clamp(1.8rem, 3.5vw, 2.8rem);
+      font-weight: 300;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      margin-bottom: 1rem;
+    }
+
+    .engine-header h2 strong {
+      font-weight: 600;
+      color: var(--amber);
+    }
+
+    .engine-header p {
+      color: var(--fog);
+      font-size: 1rem;
+      line-height: 1.7;
+      margin-bottom: 1.5rem;
+    }
+
+    .licence-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.1em;
+      color: var(--amber);
+      border: 1px solid var(--amber-dim);
+      padding: 0.35rem 0.75rem;
+      border-radius: 2px;
+      text-decoration: none;
+      transition: background 0.15s;
+    }
+
+    .licence-badge:hover {
+      background: rgba(196,122,30,0.08);
+    }
+
+    .engine-modules {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .module-row {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.9rem 1rem;
+      background: var(--ink-3);
+      border-left: 2px solid transparent;
+      transition: border-color 0.15s;
+    }
+
+    .module-row:hover {
+      border-left-color: var(--amber);
+    }
+
+    .module-name {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--paper);
+      flex: 1;
+    }
+
+    .module-desc {
+      font-size: 0.82rem;
+      color: var(--mist);
+    }
+
+    .module-tag {
+      font-family: var(--mono);
+      font-size: 0.62rem;
+      color: var(--amber-dim);
+      letter-spacing: 0.08em;
+    }
+
+    /* ── PRODUCTS SECTION ─────────────────────────────────────────── */
+
+    .products-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1px;
+      background: var(--rule);
+    }
+
+    .product-card {
+      background: var(--ink);
+      padding: 2.5rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .product-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+    }
+
+    .product-card.chuyen::before { background: var(--green); }
+    .product-card.rai::before    { background: var(--violet); }
+
+    .product-label {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      margin-bottom: 0.5rem;
+    }
+
+    .product-card.chuyen .product-label { color: var(--green); }
+    .product-card.rai    .product-label { color: #7b71c4; }
+
+    .product-name {
+      font-size: 2rem;
+      font-weight: 300;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.75rem;
+    }
+
+    .product-one-liner {
+      font-size: 0.88rem;
+      color: var(--fog);
+      line-height: 1.6;
+      margin-bottom: 1.5rem;
+      font-style: italic;
+    }
+
+    .product-desc {
+      font-size: 0.88rem;
+      color: var(--fog);
+      line-height: 1.7;
+      margin-bottom: 2rem;
+    }
+
+    .product-desc p + p {
+      margin-top: 0.75rem;
+    }
+
+    .editions {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      border-top: 1px solid var(--rule);
+      padding-top: 1.5rem;
+    }
+
+    .edition-row {
+      display: flex;
+      gap: 0.75rem;
+      align-items: baseline;
+      font-size: 0.82rem;
+    }
+
+    .edition-type {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.1em;
+      padding: 0.15rem 0.5rem;
+      border-radius: 2px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .edition-type.open {
+      background: rgba(46,125,82,0.15);
+      color: #5ab585;
+      border: 1px solid rgba(46,125,82,0.3);
+    }
+
+    .edition-type.commercial {
+      background: rgba(196,122,30,0.1);
+      color: var(--amber);
+      border: 1px solid var(--amber-dim);
+    }
+
+    .edition-note {
+      color: var(--mist);
+      line-height: 1.5;
+    }
+
+    /* ── GOVERNANCE CALLOUT ───────────────────────────────────────── */
+
+    .governance-band {
+      background: var(--ink-2);
+      border-top: 1px solid var(--rule);
+      border-bottom: 1px solid var(--rule);
+      padding: 3rem clamp(1.5rem, 5vw, 4rem);
+    }
+
+    .governance-inner {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 3rem;
+      align-items: center;
+      max-width: 800px;
+    }
+
+    .gate-visual {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0;
+    }
+
+    .gate-block {
+      width: 64px;
+      height: 24px;
+      background: var(--ink-3);
+      border: 1px solid var(--rule);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--mono);
+      font-size: 0.55rem;
+      letter-spacing: 0.08em;
+      color: var(--mist);
+    }
+
+    .gate-connector {
+      width: 1px;
+      height: 12px;
+      background: var(--rule);
+    }
+
+    .gate-block.active {
+      border-color: var(--amber);
+      color: var(--amber);
+      background: rgba(196,122,30,0.08);
+    }
+
+    .governance-text h3 {
+      font-size: 1.1rem;
+      font-weight: 500;
+      margin-bottom: 0.5rem;
+    }
+
+    .governance-text p {
+      font-size: 0.88rem;
+      color: var(--fog);
+      line-height: 1.7;
+    }
+
+    /* ── EARLY ACCESS ─────────────────────────────────────────────── */
+
+    .access-section {
+      text-align: center;
+      padding: 7rem clamp(1.5rem, 5vw, 4rem);
+    }
+
+    .access-section h2 {
+      font-size: clamp(1.6rem, 3vw, 2.2rem);
+      font-weight: 300;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.75rem;
+    }
+
+    .access-section p {
+      color: var(--fog);
+      font-size: 0.95rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .email-form {
+      display: flex;
+      gap: 0;
+      max-width: 420px;
+      margin: 0 auto 1.5rem;
+    }
+
+    .email-form input {
+      flex: 1;
+      background: var(--ink-2);
+      border: 1px solid var(--ink-3);
+      border-right: none;
+      color: var(--paper);
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      padding: 0.75rem 1rem;
+      outline: none;
+      border-radius: 2px 0 0 2px;
+      transition: border-color 0.15s;
+    }
+
+    .email-form input:focus {
+      border-color: var(--amber);
+    }
+
+    .email-form input::placeholder {
+      color: var(--mist);
+    }
+
+    .email-form button {
+      background: var(--amber);
+      color: var(--ink);
+      border: none;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 0.75rem 1.25rem;
+      cursor: pointer;
+      border-radius: 0 2px 2px 0;
+      transition: background 0.15s;
+      white-space: nowrap;
+    }
+
+    .email-form button:hover {
+      background: #d4891e;
+    }
+
+    .access-note {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.08em;
+      color: var(--mist);
+    }
+
+    .github-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      letter-spacing: 0.08em;
+      color: var(--fog);
+      text-decoration: none;
+      border: 1px solid var(--ink-3);
+      padding: 0.6rem 1.2rem;
+      border-radius: 2px;
+      margin-top: 1rem;
+      transition: border-color 0.15s, color 0.15s;
+    }
+
+    .github-link:hover {
+      border-color: var(--fog);
+      color: var(--paper);
+    }
+
+    /* ── FOOTER ──────────────────────────────────────────────────── */
+
+    footer {
+      border-top: 1px solid var(--rule);
+      padding: 2rem clamp(1.5rem, 5vw, 4rem);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .footer-left {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.1em;
+      color: var(--mist);
+    }
+
+    .footer-left span { color: var(--amber); }
+
+    .footer-links {
+      display: flex;
+      gap: 1.5rem;
+    }
+
+    .footer-links a {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.08em;
+      color: var(--mist);
+      text-decoration: none;
+      transition: color 0.15s;
+    }
+
+    .footer-links a:hover { color: var(--fog); }
+
+    /* ── RESPONSIVE ──────────────────────────────────────────────── */
+
+    @media (max-width: 768px) {
+      .engine-layout { grid-template-columns: 1fr; gap: 2.5rem; }
+      .products-grid { grid-template-columns: 1fr; }
+      .governance-inner { grid-template-columns: 1fr; gap: 1.5rem; }
+      .gate-visual { flex-direction: row; }
+      .gate-connector { width: 12px; height: 1px; }
+      .nav-links { display: none; }
+      .email-form { flex-direction: column; }
+      .email-form input { border-right: 1px solid var(--ink-3); border-bottom: none; border-radius: 2px 2px 0 0; }
+      .email-form button { border-radius: 0 0 2px 2px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .gate-dot { animation: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- NAV -->
+  <nav>
+    <a href="/" class="nav-logo">ALASTS<span>.ai</span></a>
+    <ul class="nav-links">
+      <li><a href="#engine">Engine</a></li>
+      <li><a href="#products">Products</a></li>
+      <li><a href="https://diformers.com">DIformers</a></li>
+      <li><a href="#access">Early Access</a></li>
+    </ul>
+  </nav>
+
+  <!-- HERO -->
+  <div class="hero">
+    <p class="hero-eyebrow">Founded July 13 — Building in public</p>
+    <h1 class="hero-headline">AI infrastructure for <em>human</em> work</h1>
+    <p class="hero-sub">
+      Three open-source products. One governed engine. Built for teams and individuals who need automation they can actually be accountable for.
+    </p>
+    <div class="hero-gate">
+      <span class="gate-dot"></span>
+      Every workflow clears a governance gate before it runs
+    </div>
+  </div>
+
+  <!-- ENGINE -->
+  <section class="engine-section" id="engine">
+    <p class="section-label">The foundation</p>
+    <div class="engine-layout">
+      <div class="engine-header">
+        <h2><strong>DIformers</strong><br>the open engine</h2>
+        <p>
+          A governed AI-human workflow orchestration engine. Every product in this family is built on it. The engine is free, open, and designed to be extended — not locked behind a platform.
+        </p>
+        <p>
+          Core modules ship as separate repositories. Take the ones you need.
+        </p>
+        <a href="https://diformers.com" class="licence-badge">
+          ⚡ Apache 2.0 — diformers.com
+        </a>
+      </div>
+      <div class="engine-modules">
+        <div class="module-row">
+          <span class="module-name">diformers/core</span>
+          <span class="module-desc">Engine runtime + flow execution</span>
+          <span class="module-tag">APACHE 2.0</span>
+        </div>
+        <div class="module-row">
+          <span class="module-name">diformers/governor</span>
+          <span class="module-desc">Mandatory classification gate</span>
+          <span class="module-tag">APACHE 2.0</span>
+        </div>
+        <div class="module-row">
+          <span class="module-name">diformers/board</span>
+          <span class="module-desc">Live human-AI work board</span>
+          <span class="module-tag">APACHE 2.0</span>
+        </div>
+        <div class="module-row">
+          <span class="module-name">diformers/memory</span>
+          <span class="module-desc">Persistent context + state</span>
+          <span class="module-tag">APACHE 2.0</span>
+        </div>
+        <div class="module-row">
+          <span class="module-name">+ more modules</span>
+          <span class="module-desc">See github.com/diformers</span>
+          <span class="module-tag">IN BUILD</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- GOVERNANCE CALLOUT -->
+  <div class="governance-band">
+    <div class="governance-inner">
+      <div class="gate-visual">
+        <div class="gate-block">DEFINE</div>
+        <div class="gate-connector"></div>
+        <div class="gate-block active">GATE ✓</div>
+        <div class="gate-connector"></div>
+        <div class="gate-block">EXECUTE</div>
+      </div>
+      <div class="governance-text">
+        <h3>Governance is in the engine, not the policy doc</h3>
+        <p>
+          Every workflow must clear a mandatory classification gate before execution. This is not a setting, not a recommended practice, not a step the flow author can skip. It is enforced by the engine. This is what makes DIformers a distinct foundation — not a GPL-free alternative to existing tools, but a governed-first architecture that the products above are built to inherit.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRODUCTS -->
+  <section id="products">
+    <p class="section-label">Built on the engine</p>
+    <div class="products-grid">
+
+      <!-- CHUYEN -->
+      <div class="product-card chuyen">
+        <p class="product-label">Enterprise platform</p>
+        <h2 class="product-name">Chuyen</h2>
+        <p class="product-one-liner">Enterprise workflow automation where humans and AI share the work — every flow must clear a governance gate before it runs.</p>
+        <div class="product-desc">
+          <p>Define a people-process once — onboarding, offboarding, any approval chain — and run it as a live board where humans and AI agents work side by side as first-class participants.</p>
+          <p>Built for HR, ops, and compliance-heavy teams who need automation they can actually be accountable for. Self-hosted at the core.</p>
+        </div>
+        <div class="editions">
+          <div class="edition-row">
+            <span class="edition-type open">Community</span>
+            <span class="edition-note">Full governed engine, live boards, and HR workflows. Self-hosted, free. A real product, not a demo.</span>
+          </div>
+          <div class="edition-row">
+            <span class="edition-type commercial">Commercial</span>
+            <span class="edition-note">Enterprise scale, advanced audit routing, and production support.</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- RAI -->
+      <div class="product-card rai">
+        <p class="product-label">Personal assistant</p>
+        <h2 class="product-name">Rai</h2>
+        <p class="product-one-liner">A personal AI assistant for individuals, whose actions run as governed, structured workflows — not just chat.</p>
+        <div class="product-desc">
+          <p>Local-first. Remembers what matters to you and does real work on your behalf — scheduled, multi-step, and inspectable. Every action runs as a workflow you can pause and approve.</p>
+          <p>The same trust model as the enterprise platform, sized for one person. No org accounts, no team deployment.</p>
+        </div>
+        <div class="editions">
+          <div class="edition-row">
+            <span class="edition-type open">Community</span>
+            <span class="edition-note">Full local-first assistant, memory, and governed workflows. Free and self-run.</span>
+          </div>
+          <div class="edition-row">
+            <span class="edition-type commercial">Commercial</span>
+            <span class="edition-note">Premium cloud sync, family features, and hosted convenience.</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- EARLY ACCESS -->
+  <section class="access-section" id="access">
+    <p class="section-label" style="text-align:center">Early access</p>
+    <h2>Follow the build</h2>
+    <p>Architecture in progress. Wave 1 vertical: HR onboarding and offboarding.<br>No noise — updates when something real ships.</p>
+    <form class="email-form" onsubmit="handleSubmit(event)">
+      <input type="email" placeholder="your@email.com" required id="email-input">
+      <button type="submit">Notify me</button>
+    </form>
+    <p class="access-note" id="form-message">No spam. Unsubscribe anytime.</p>
+    <br>
+    <a href="https://github.com/diformers" class="github-link">
+      ★ github.com/diformers
+    </a>
+  </section>
+
+  <!-- FOOTER -->
+  <footer>
+    <div class="footer-left">
+      ALASTS<span>.ai</span> — DIformers family &nbsp;·&nbsp;
+      Founded <span>13 July</span> &nbsp;·&nbsp;
+      Ho Chi Minh City
+    </div>
+    <div class="footer-links">
+      <a href="https://diformers.com">diformers.com</a>
+      <a href="https://github.com/diformers">GitHub</a>
+      <a href="https://alasts.com">alasts.com</a>
+    </div>
+  </footer>
+
+  <script>
+    function handleSubmit(e) {
+      e.preventDefault();
+      const msg = document.getElementById('form-message');
+      const input = document.getElementById('email-input');
+      msg.textContent = 'Noted. We will reach out when something real ships.';
+      msg.style.color = '#5ab585';
+      input.value = '';
+    }
+  </script>
+
+</body>
+</html>
